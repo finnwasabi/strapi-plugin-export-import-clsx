@@ -93,3 +93,7 @@ MIT © finnwasabi
 ## Support
 
 For issues and questions, please create an issue on the GitHub repository.
+
+---
+
+Built by **Tung Le**. More Strapi plugins and case studies at [tungln.is-a.dev](https://tungln.is-a.dev).
