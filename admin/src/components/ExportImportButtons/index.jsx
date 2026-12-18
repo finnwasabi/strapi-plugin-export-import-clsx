@@ -1,12 +1,13 @@
 import { useState, useRef } from "react";
 import { Button } from "@strapi/design-system";
 import { Download, Upload } from "@strapi/icons";
-import { useNotification } from "@strapi/strapi/admin";
+import { useFetchClient, useNotification } from "@strapi/strapi/admin";
 
 const ExportImportButtons = (props) => {
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const { toggleNotification } = useNotification();
+  const { get, post } = useFetchClient();
 
   // Get current content type from props or URL
   const getContentType = () => {
@@ -122,31 +123,25 @@ const ExportImportButtons = (props) => {
         );
       }
 
-      const response = await fetch(`/export-import-clsx/export?${queryParams}`);
+      const response = await get(`/export-import-clsx/export?${queryParams}`, {
+        responseType: "blob",
+      });
 
-      if (response.ok) {
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
+      const url = window.URL.createObjectURL(response.data);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${contentType.replace("api::", "")}-export-${
+        new Date().toISOString().split("T")[0]
+      }.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
 
-        const filename = `${contentType.replace("api::", "")}-export-${
-          new Date().toISOString().split("T")[0]
-        }.xlsx`;
-
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
-
-        toggleNotification({
-          type: "success",
-          message: "Successfully exported data",
-        });
-      } else {
-        throw new Error("Export failed");
-      }
+      toggleNotification({
+        type: "success",
+        message: "Successfully exported data",
+      });
     } catch (error) {
       toggleNotification({
         type: "danger",
@@ -176,48 +171,42 @@ const ExportImportButtons = (props) => {
     formData.append("contentType", contentType);
 
     try {
-      const response = await fetch("/export-import-clsx/import", {
-        method: "POST",
-        body: formData,
-      });
+      const response = await post("/export-import-clsx/import", formData);
 
-      if (response.ok) {
-        const result = await response.json();
+      const result = response.data;
 
-        // Create appropriate notification based on results
-        const created = result.summary?.created || result.result.created;
-        const updated = result.summary?.updated || result.result.updated;
-        const errors = result.result.errors?.length || 0;
+      // Create appropriate notification based on results
+      const created = result.summary?.created || result.result.created;
+      const updated = result.summary?.updated || result.result.updated;
+      const errors = result.result.errors?.length || 0;
 
-        const total = created + updated;
+      const total = created + updated;
 
-        if (errors > 0) {
-          toggleNotification({
-            type: "warning",
-            message: `Import completed with ${errors} error(s). Processed ${total} entries (${created} created, ${updated} updated)`,
-          });
-        } else if (total > 0) {
-          toggleNotification({
-            type: "success",
-            message: `Import completed successfully! Processed ${total} entries (${created} created, ${updated} updated)`,
-          });
-        } else {
-          toggleNotification({
-            type: "info",
-            message: "Import completed - no changes were made",
-          });
-        }
-
-        // Reload the page to show new data
-        window.location.reload();
+      if (errors > 0) {
+        toggleNotification({
+          type: "warning",
+          message: `Import completed with ${errors} error(s). Processed ${total} entries (${created} created, ${updated} updated)`,
+        });
+      } else if (total > 0) {
+        toggleNotification({
+          type: "success",
+          message: `Import completed successfully! Processed ${total} entries (${created} created, ${updated} updated)`,
+        });
       } else {
-        const error = await response.json();
-        throw new Error(error.error || "Import failed");
+        toggleNotification({
+          type: "info",
+          message: "Import completed - no changes were made",
+        });
       }
+
+      // Reload the page to show new data
+      window.location.reload();
     } catch (error) {
       toggleNotification({
         type: "danger",
-        message: `Import failed: ${error.message}`,
+        message: `Import failed: ${
+          error.response?.data?.error || error.message
+        }`,
       });
     } finally {
       setIsImporting(false);

@@ -38,6 +38,8 @@ module.exports = {
 
 ## API Endpoints
 
+All endpoints are admin routes. Each request needs an admin JWT (`Authorization: Bearer <admin-jwt>`), and the admin user's role needs Content Manager permissions on the content type: **Read** to export, **Create** and **Update** to import. Exporting without `contentType` needs Read on every `api::` content type. Only `api::` content types can be exported or imported; admin and plugin types (such as `admin::user` or `plugin::users-permissions.user`) are refused.
+
 ### Export Data
 ```
 GET /export-import-clsx/export
@@ -60,18 +62,22 @@ Body: Excel file or JSON data
 
 ### Export all articles as Excel
 ```bash
-curl "http://localhost:1337/export-import-clsx/export?format=excel&contentType=api::article.article"
+curl -H "Authorization: Bearer $ADMIN_JWT" "http://localhost:1337/export-import-clsx/export?format=excel&contentType=api::article.article"
 ```
 
 ### Export filtered data
 ```bash
-curl "http://localhost:1337/export-import-clsx/export?format=excel&contentType=api::article.article&filters[$and][0][title][$contains]=news"
+curl -H "Authorization: Bearer $ADMIN_JWT" "http://localhost:1337/export-import-clsx/export?format=excel&contentType=api::article.article&filters[$and][0][title][$contains]=news"
 ```
 
 ### Export selected entries
 ```bash
-curl "http://localhost:1337/export-import-clsx/export?format=excel&contentType=api::article.article&selectedIds=[\"1\",\"2\",\"3\"]"
+curl -H "Authorization: Bearer $ADMIN_JWT" "http://localhost:1337/export-import-clsx/export?format=excel&contentType=api::article.article&selectedIds=[\"1\",\"2\",\"3\"]"
 ```
+
+## Security
+
+Versions up to 1.2.3 registered these routes with `auth: false`, so anyone could export or import data without logging in. Upgrade to 1.2.4 or later.
 
 ## Configuration
 

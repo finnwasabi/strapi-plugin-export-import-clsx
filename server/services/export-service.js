@@ -1,19 +1,17 @@
 const XLSX = require("xlsx");
 
+const isApiType = (uid) =>
+  typeof uid === "string" &&
+  uid.startsWith("api::") &&
+  Boolean(strapi.contentTypes[uid]);
+
 module.exports = ({ strapi }) => ({
   async exportData(format = "json", contentType = null, rawFilters = {}) {
-    // Normalize content type - handle both content-manager and event-manager formats
-    if (contentType && !contentType.startsWith("api::")) {
-      // If it's already in api:: format from event-manager, use as is
-      // If it's from content-manager, it should already be in correct format
-      contentType = contentType;
-    }
-
     // Get only API content types (collections)
     let contentTypes;
     if (contentType) {
-      // Validate that the content type exists
-      if (!strapi.contentTypes[contentType]) {
+      // Only api:: types: admin and plugin types hold passwords and tokens
+      if (!isApiType(contentType)) {
         strapi.log.error(
           `Content type ${contentType} not found. Available types:`,
           Object.keys(strapi.contentTypes)
@@ -377,6 +375,9 @@ module.exports = ({ strapi }) => ({
 
   async exportSingleEntry(contentType, entryId) {
     try {
+      if (!isApiType(contentType)) {
+        throw new Error(`Content type ${contentType} not found`);
+      }
       const entry = await strapi.entityService.findOne(contentType, entryId, {
         populate: "*",
       });

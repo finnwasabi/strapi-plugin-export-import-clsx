@@ -29,6 +29,6 @@ module.exports = {
   },
 
   contentTypes: {},
-  policies: {},
+  policies: require('./server/policies'),
   middlewares: {},
 };
